@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b18">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/static/css/show.css">
+  <style>#impress .step:not(.present){opacity:.14}#impress .step.present{opacity:1}</style>
+</head>
+<body>
+  <div class="ambient ambient-one"></div>
+  <div class="ambient ambient-two"></div>
+  <div id="impress" data-transition-duration="1100">
+    {% for step in steps %}
+    <section id="step-{{ step.id }}" class="step step-{{ step.type }}" data-step-id="{{ step.id }}"
+      data-type="{{ step.type }}" data-x="{{ step.coordinates.x }}" data-y="{{ step.coordinates.y }}"
+      data-z="{{ step.coordinates.z }}" data-scale="{{ step.coordinates.scale }}"
+      data-rotate="{{ step.coordinates.rotate }}" data-sound="{{ step.sound|default('') }}">
+      {% if step.type == "intro" %}
+      <div class="hero-panel">
+        {% if step.image %}<img class="hero-image" src="{{ step.image }}" alt="">{% endif %}
+        <p class="eyebrow">DIE GROSSE PREISVERLEIHUNG</p>
+        <h1>{{ step.title }}</h1>
+        <p class="lead">{{ step.subtitle }}</p>
+        <span class="hero-rule"></span>
+        <p class="hint">Ein Abend voller Ruhm, Glitzer und sehr persönlicher Entscheidungen</p>
+      </div>
+      {% elif step.type == "category" %}
+      <div class="show-card category-card">
+        <p class="eyebrow">KATEGORIE</p>
+        {% if step.image %}<img class="category-image" src="{{ step.image }}" alt="">{% endif %}
+        <h2>{{ step.title }}</h2>
+        <p class="description">{{ step.description }}</p>
+        <div class="nominee-list">
+          {% for nominee in step.nominees|default([]) %}
+          <div class="nominee">
+            {% if nominee is mapping and nominee.image %}<img src="{{ nominee.image }}" alt="">{% else %}<span class="avatar">{{ (nominee.name if nominee is mapping else nominee)[0]|upper }}</span>{% endif %}
+            <span>{{ nominee.name if nominee is mapping else nominee }}</span>
+          </div>
+          {% endfor %}
+        </div>
+        <p class="hint">Der Umschwung kommt mit dem nächsten Klick</p>
+      </div>
+      {% elif step.type == "winner" %}
+      <div class="show-card winner-card">
+        <p class="eyebrow">UND DER POKAL GEHT AN</p>
+        <div class="winner-medallion">✦</div>
+        {% if step.image %}<img class="winner-image" src="{{ step.image }}" alt="">{% endif %}
+        <h2>{{ step.name }}</h2>
+        <p class="citation">{{ step.citation }}</p>
+        <div class="trophy">🏆</div>
+      </div>
+      {% elif step.type == "outro" %}
+      <div class="hero-panel outro-panel">
+        {% if step.image %}<img class="hero-image" src="{{ step.image }}" alt="">{% endif %}
+        <p class="eyebrow">APPLAUS FÜR ALLE</p>
+        <h2>{{ step.title }}</h2>
+        <p class="lead">{{ step.subtitle }}</p>
+        <p class="outro-stats">{{ categories|length }} Kategorien <span>✦</span> {{ winner_count }} Pokale</p>
+        <a class="edit-link" href="/edit">Zurück zum Editor</a>
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+  </div>
+
+  <div class="show-controls" aria-label="Präsentationssteuerung">
+    <button id="previous" aria-label="Vorheriger Schritt">←</button>
+    <span>PFEILTASTEN <i>·</i> LEERTASTE <i>·</i> F = VOLLBILD</span>
+    <button id="toggle-sound" aria-label="Sound ausschalten">♫</button>
+    <button id="next" aria-label="Nächster Schritt">→</button>
+  </div>
+  <a class="editor-shortcut" href="/edit">Editor</a>
+  <div id="start-overlay" class="start-overlay">
+    <div class="start-card">
+      <div class="start-icon">✦</div>
+      <p class="eyebrow">DIE SHOW BEGINNT</p>
+      <h2>Bereit für den großen Abend?</h2>
+      <p>Aktiviere den Sound und mach dich bereit für wohlverdienten Ruhm.</p>
+      <button id="start-show">Show starten <span>→</span></button>
+      <small>Du kannst den Sound jederzeit stummschalten.</small>
+    </div>
+  </div>
+
+  <script src="/static/vendor/impress.js"></script>
+  <script src="/static/vendor/confetti.browser.min.js"></script>
+  <script>
+    (() => {
+      const api = impress();
+      let soundEnabled = false;
+      api.init();
+
+      document.getElementById('start-show').addEventListener('click', () => {
+        soundEnabled = true;
+        document.getElementById('toggle-sound').textContent = '♫';
+        document.getElementById('toggle-sound').setAttribute('aria-label', 'Sound ausschalten');
+        document.getElementById('start-overlay').classList.add('dismissed');
+        api.goto(document.querySelector('.step-intro') || document.querySelector('.step'));
+      });
+      document.getElementById('toggle-sound').addEventListener('click', (event) => {
+        soundEnabled = !soundEnabled;
+        event.currentTarget.textContent = soundEnabled ? '♫' : '×';
+        event.currentTarget.setAttribute('aria-label', soundEnabled ? 'Sound ausschalten' : 'Sound einschalten');
+      });
+      document.getElementById('previous').addEventListener('click', () => api.prev());
+      document.getElementById('next').addEventListener('click', () => api.next());
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key.toLowerCase() === 'f') {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+          return;
+        }
+        if ([' ', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown'].includes(event.key)) event.preventDefault();
+      });
+
+      document.addEventListener('impress:stepenter', (event) => {
+        const step = event.target.closest('.step');
+        if (!step || step.dataset.type !== 'winner') return;
+        if (typeof confetti === 'function') {
+          const colors = ['#f4cf77', '#ffffff', '#d9993d', '#a8bedf'];
+          confetti({ particleCount: 125, spread: 78, origin: { y: 0.62 }, colors });
+          setTimeout(() => confetti({ particleCount: 55, angle: 60, spread: 55, origin: { x: 0 }, colors }), 220);
+          setTimeout(() => confetti({ particleCount: 55, angle: 120, spread: 55, origin: { x: 1 }, colors }), 420);
+        }
+        if (soundEnabled && step.dataset.sound) {
+          const audio = new Audio(step.dataset.sound);
+          audio.volume = 0.75;
+          audio.play().catch(() => {});
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

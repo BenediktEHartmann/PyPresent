@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b18">
+  <title>Editor – {{ title }}</title>
+  <link rel="stylesheet" href="/static/css/editor.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">✦ <span>DIE GOLDENE SOCKE</span></a>
+    <a class="back-link" href="/">← Zur Präsentation</a>
+  </header>
+  <main class="page-shell">
+    <section class="page-heading">
+      <p class="eyebrow">HINTER DEN KULISSEN</p>
+      <h1>Show-Editor</h1>
+      <p>Neue Kategorien, Nominierte und Gewinner – ganz ohne HTML.</p>
+      {% if saved %}<div class="notice" role="status">Änderungen gespeichert.</div>{% endif %}
+    </section>
+
+    <section class="editor-section">
+      <div class="section-heading"><div><p class="eyebrow">DEINE SHOW</p><h2>Steps sortieren & bearbeiten</h2></div><span class="count">{{ steps|length }} Steps</span></div>
+      <div class="step-list">
+        {% for step in steps %}
+        <article class="step-card">
+          <div class="step-meta"><span class="step-number">{{ "%02d"|format(loop.index) }}</span><span class="type-pill type-{{ step.type }}">{{ {"intro":"Auftakt", "category":"Kategorie", "winner":"Gewinner", "outro":"Abschluss"}[step.type] }}</span></div>
+          {% if step.type == "category" %}
+          <form class="edit-form" action="/edit/steps/{{ step.id }}/update" method="post" enctype="multipart/form-data">
+            <label>Kategorietitel<input name="title" value="{{ step.title }}" required></label>
+            <label>Beschreibung<textarea name="description" rows="2">{{ step.description }}</textarea></label>
+            <label>Nominierte <small>Eine Person pro Zeile; optional: <code>Name | /static/images/bild.jpg</code></small><textarea name="nominees" rows="4">{% for nominee in step.nominees|default([]) %}{{ nominee.name if nominee is mapping else nominee }}{% if nominee is mapping and nominee.image %} | {{ nominee.image }}{% endif %}{% if not loop.last %}
+{% endif %}{% endfor %}</textarea></label>
+            {% if step.image %}<input type="hidden" name="current_image" value="{{ step.image }}">{% endif %}
+            <label class="upload-label">Kategorie-Bild <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small>{% if step.image %}Aktuell: {{ step.image }}{% else %}Optional · bis 10 MB{% endif %}</small></label>
+            <div class="form-actions"><button class="button button-primary" type="submit">Änderungen speichern</button></div>
+          </form>
+          {% elif step.type == "winner" %}
+          <form class="edit-form" action="/edit/steps/{{ step.id }}/update" method="post" enctype="multipart/form-data">
+            <label>Gewinner:in<input name="name" value="{{ step.name }}" required></label>
+            <label>Laudatio<textarea name="citation" rows="3">{{ step.citation }}</textarea></label>
+            <label>Sound-Pfad <small>Zum Beispiel: /static/audio/applaus.mp3</small><input name="sound" value="{{ step.sound|default('') }}"></label>
+            {% if step.image %}<input type="hidden" name="current_image" value="{{ step.image }}">{% endif %}
+            <label class="upload-label">Bild oder Pokal-Foto <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small>{% if step.image %}Aktuell: {{ step.image }}{% else %}Optional · bis 10 MB{% endif %}</small></label>
+            <div class="form-actions"><button class="button button-primary" type="submit">Änderungen speichern</button></div>
+          </form>
+          {% else %}
+          <div class="fixed-step"><h3>{{ step.title }}</h3><p>{{ step.subtitle }}</p><small>Dieser Begrüßungs-/Abschlussstep wird in `awards.json` bearbeitet.</small></div>
+          {% endif %}
+          <div class="step-actions">
+            <form action="/edit/steps/{{ step.id }}/move" method="post"><input type="hidden" name="direction" value="up"><button class="icon-button" type="submit" aria-label="Nach oben" {% if loop.first %}disabled{% endif %}>↑</button></form>
+            <form action="/edit/steps/{{ step.id }}/move" method="post"><input type="hidden" name="direction" value="down"><button class="icon-button" type="submit" aria-label="Nach unten" {% if loop.last %}disabled{% endif %}>↓</button></form>
+            {% if step.type not in ["intro", "outro"] %}<form action="/edit/steps/{{ step.id }}/delete" method="post" onsubmit="return confirm('Diesen Step wirklich löschen?')"><button class="icon-button delete-button" type="submit" aria-label="Löschen">×</button></form>{% endif %}
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="editor-section add-section">
+      <div class="section-heading"><div><p class="eyebrow">WEITERE HIGHLIGHTS</p><h2>Step hinzufügen</h2></div></div>
+      <div class="add-grid">
+        <form class="add-card" action="/edit/steps" method="post" enctype="multipart/form-data">
+          <input type="hidden" name="type" value="category">
+          <div class="add-icon">✦</div><h3>Neue Kategorie</h3><p>Mit Beschreibung und beliebig vielen Nominierten.</p>
+          <label>Titel<input name="title" placeholder="z. B. Tanzfläche des Jahres" required></label>
+          <label>Beschreibung<textarea name="description" rows="2" placeholder="Wofür wird der Pokal verliehen?"></textarea></label>
+          <label>Nominierte <small>Eine Person pro Zeile, optional mit Bildpfad nach `|`.</small><textarea name="nominees" rows="4" placeholder="Mia\nBen | /static/images/ben.jpg"></textarea></label>
+          <label class="upload-label">Kategorie-Bild <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+          <button class="button button-primary" type="submit">Kategorie hinzufügen <span>→</span></button>
+        </form>
+        <form class="add-card" action="/edit/steps" method="post" enctype="multipart/form-data">
+          <input type="hidden" name="type" value="winner">
+          <div class="add-icon trophy-icon">🏆</div><h3>Gewinner enthüllen</h3><p>Der Gewinner erscheint direkt bei seiner Kategorie.</p>
+          <label>Kategorie<select name="category_id" required>{% for category in categories %}<option value="{{ category.id }}">{{ category.title }}</option>{% endfor %}</select></label>
+          <label>Gewinner:in<input name="name" placeholder="Wer gewinnt den Pokal?" required></label>
+          <label>Laudatio<textarea name="citation" rows="3" placeholder="Ein paar liebe Worte – oder ein Roast."></textarea></label>
+          <label>Sound-Pfad <small>Zum Beispiel: /static/audio/applaus.mp3</small><input name="sound" placeholder="Optional"></label>
+          <label class="upload-label">Bild oder Pokal-Foto <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label>
+          <button class="button button-primary" type="submit" {% if not categories %}disabled{% endif %}>Gewinner hinzufügen <span>→</span></button>
+          {% if not categories %}<small>Lege zuerst eine Kategorie an.</small>{% endif %}
+        </form>
+      </div>
+    </section>
+    <footer>Die Inhalte werden direkt in <code>awards.json</code> gespeichert. Bilder liegen lokal in <code>static/images/</code>.</footer>
+  </main>
+</body>
+</html>

@@ -1,0 +1,79 @@
+{
+  "title": "Die Goldene Socke – Preisverleihung im Freundeskreis",
+  "steps": [
+    {
+      "id": "intro",
+      "type": "intro",
+      "title": "Die Goldene Socke",
+      "subtitle": "Ein Abend. Drei Pokale. Unendlich viele fragwürdige Entscheidungen.",
+      "image": ""
+    },
+    {
+      "id": "category-snack",
+      "type": "category",
+      "title": "Snack-Akrobat des Jahres",
+      "description": "Für beeindruckende Leistungen zwischen Couch, Kühlschrank und Chipskrümel.",
+      "nominees": [
+        {"name": "Mia „Doppeldip“"},
+        {"name": "Ben vom Buffet"},
+        {"name": "Lara, die letzte Olive"}
+      ]
+    },
+    {
+      "id": "winner-snack",
+      "type": "winner",
+      "category_id": "category-snack",
+      "name": "Mia „Doppeldip“",
+      "citation": "Für die entschlossene Verteidigung des letzten Nachos – und einen Dip, der die Tischordnung neu definiert hat.",
+      "image": "",
+      "sound": ""
+    },
+    {
+      "id": "category-adventure",
+      "type": "category",
+      "title": "Google-Maps-Verweigerer:in",
+      "description": "Für alle, die überzeugt links abbiegen – auch wenn das Ziel rechts liegt.",
+      "nominees": [
+        {"name": "Alex „Das ist eine Abkürzung“"},
+        {"name": "Sam im Kreisverkehr"},
+        {"name": "Jo, wir sind gleich da"}
+      ]
+    },
+    {
+      "id": "winner-adventure",
+      "type": "winner",
+      "category_id": "category-adventure",
+      "name": "Alex „Das ist eine Abkürzung“",
+      "citation": "Für eine Route, die zwar 40 Minuten länger war, uns aber drei sehr schöne Baustellen gezeigt hat.",
+      "image": "",
+      "sound": ""
+    },
+    {
+      "id": "category-chat",
+      "type": "category",
+      "title": "Sprachnachricht in Spielfilmlänge",
+      "description": "Für die beste Performance in der Disziplin „Ich fasse mich kurz“.",
+      "nominees": [
+        {"name": "Chris mit der Trilogie"},
+        {"name": "Nina: nur noch ein Punkt"},
+        {"name": "Tom und die Hintergrundgeräusche"}
+      ]
+    },
+    {
+      "id": "winner-chat",
+      "type": "winner",
+      "category_id": "category-chat",
+      "name": "Chris mit der Trilogie",
+      "citation": "Für eine Nachricht, die mit „ganz kurz“ begann und mit einem Cliffhanger endete.",
+      "image": "",
+      "sound": ""
+    },
+    {
+      "id": "outro",
+      "type": "outro",
+      "title": "Danke fürs Mitfeiern!",
+      "subtitle": "Die Pokale sind gedruckt. Die Geschichten bleiben für immer.",
+      "image": ""
+    }
+  ]
+}

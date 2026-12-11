@@ -1,0 +1,1 @@
+Lege optionale Soundeffekte hier ab und verweise in `awards.json` mit `/static/audio/datei.mp3` darauf.
