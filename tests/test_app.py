@@ -99,6 +99,65 @@ class PresentationTests(unittest.TestCase):
                 self.assertTrue(category["image"].startswith("/static/images/"))
                 self.assertTrue((images_directory / Path(category["image"]).name).is_file())
 
+    def test_people_can_be_created_with_an_image_and_assigned_category_specific_titles(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            temporary_path = Path(temporary_directory)
+            awards_file = temporary_path / "awards.json"
+            images_directory = temporary_path / "images"
+            awards_file.write_text(json.dumps({"title": "Test", "steps": [
+                {"id": "opening", "type": "intro"},
+                {"id": "food", "type": "category", "title": "Snack", "nominees": []},
+                {"id": "travel", "type": "category", "title": "Reisen", "nominees": []},
+                {"id": "ending", "type": "outro"},
+            ]}), encoding="utf-8")
+            with patch.object(award_app, "AWARDS_FILE", awards_file), patch.object(award_app, "IMAGES_DIR", images_directory):
+                client = TestClient(award_app.app, follow_redirects=False)
+                response = client.post("/edit/people", data={"name": "Mia"}, files={
+                    "image": ("mia.png", b"\x89PNG\r\n\x1a\n", "image/png")
+                })
+                self.assertEqual(response.status_code, 303)
+                stored = json.loads(awards_file.read_text(encoding="utf-8"))
+                person = stored["people"][0]
+                self.assertEqual(person["name"], "Mia")
+                self.assertTrue(person["image"].startswith("/static/images/"))
+                self.assertTrue((images_directory / Path(person["image"]).name).is_file())
+
+                for category_id, title in (("food", "Snack-Königin"), ("travel", "Kartenleserin")):
+                    response = client.post(f"/edit/steps/{category_id}/update", data={
+                        "title": category_id,
+                        "person_id": person["id"],
+                        "person_title": title,
+                    })
+                    self.assertEqual(response.status_code, 303)
+
+                stored = json.loads(awards_file.read_text(encoding="utf-8"))
+                self.assertEqual(stored["steps"][1]["people"], [{"person_id": person["id"], "title": "Snack-Königin"}])
+                self.assertEqual(stored["steps"][2]["people"], [{"person_id": person["id"], "title": "Kartenleserin"}])
+                self.assertIn("Snack-Königin", client.get("/").text)
+                self.assertIn("Kartenleserin", client.get("/").text)
+
+    def test_winner_audio_is_selected_and_uploaded_as_a_file(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            temporary_path = Path(temporary_directory)
+            awards_file = temporary_path / "awards.json"
+            audio_directory = temporary_path / "audio"
+            awards_file.write_text(json.dumps({"title": "Test", "steps": [
+                {"id": "opening", "type": "intro"},
+                {"id": "food", "type": "category", "title": "Snack", "nominees": []},
+                {"id": "ending", "type": "outro"},
+            ]}), encoding="utf-8")
+            with patch.object(award_app, "AWARDS_FILE", awards_file), patch.object(award_app, "AUDIO_DIR", audio_directory, create=True):
+                client = TestClient(award_app.app, follow_redirects=False)
+                response = client.post("/edit/steps", data={
+                    "type": "winner", "category_id": "food", "name": "Mia", "citation": "Gold!"
+                }, files={"sound": ("applaus.mp3", b"audio bytes", "audio/mpeg")})
+                self.assertEqual(response.status_code, 303)
+                winner = next(step for step in json.loads(awards_file.read_text(encoding="utf-8"))["steps"] if step["type"] == "winner")
+                self.assertTrue(winner["sound"].startswith("/static/audio/"))
+                self.assertTrue((audio_directory / Path(winner["sound"]).name).is_file())
+                editor = client.get("/edit").text
+                self.assertIn('name="sound" type="file"', editor)
+
 
 if __name__ == "__main__":
     unittest.main()

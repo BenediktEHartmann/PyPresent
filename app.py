@@ -18,6 +18,7 @@ from starlette.datastructures import UploadFile
 BASE_DIR = Path(__file__).resolve().parent
 AWARDS_FILE = BASE_DIR / "awards.json"
 IMAGES_DIR = BASE_DIR / "static" / "images"
+AUDIO_DIR = BASE_DIR / "static" / "audio"
 TEMPLATES_DIR = BASE_DIR / "templates"
 _awards_lock = threading.Lock()
 _ALLOWED_IMAGE_TYPES = {
@@ -27,7 +28,16 @@ _ALLOWED_IMAGE_TYPES = {
     ".gif": "image/gif",
     ".webp": "image/webp",
 }
+_ALLOWED_AUDIO_TYPES = {
+    ".aac": {"audio/aac", "audio/x-aac"},
+    ".m4a": {"audio/mp4", "audio/x-m4a"},
+    ".mp3": {"audio/mpeg", "audio/mp3"},
+    ".ogg": {"audio/ogg", "application/ogg"},
+    ".wav": {"audio/wav", "audio/x-wav", "audio/wave"},
+    ".webm": {"audio/webm"},
+}
 _MAX_IMAGE_SIZE = 10 * 1024 * 1024
+_MAX_AUDIO_SIZE = 20 * 1024 * 1024
 
 app = FastAPI(title="Freundeskreis Awards", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
@@ -46,7 +56,87 @@ def load_awards() -> dict[str, Any]:
         if not isinstance(step, dict) or step.get("type") not in {"intro", "category", "winner", "outro"}:
             raise RuntimeError("Jeder Eintrag in awards.json braucht einen gültigen Step-Typ.")
         step.setdefault("id", uuid.uuid4().hex)
+    _normalize_people(data)
     return data
+
+
+def _normalize_people(data: dict[str, Any]) -> None:
+    """Normalize legacy nominee entries into reusable people and category assignments."""
+    people = data.setdefault("people", [])
+    if not isinstance(people, list):
+        people = data["people"] = []
+    people_by_id: dict[str, dict[str, Any]] = {}
+    people_by_name: dict[str, dict[str, Any]] = {}
+    for person in people:
+        if not isinstance(person, dict) or not str(person.get("name", "")).strip():
+            continue
+        person["name"] = str(person["name"]).strip()
+        person.setdefault("id", uuid.uuid5(uuid.NAMESPACE_URL, f"pypresent-person:{person['name']}").hex)
+        people_by_id[str(person["id"])] = person
+        people_by_name.setdefault(person["name"].casefold(), person)
+
+    for step in data["steps"]:
+        if step["type"] != "category":
+            continue
+        assignments: list[dict[str, str]] = []
+        existing_assignments = step.get("people", [])
+        if isinstance(existing_assignments, list):
+            for assignment in existing_assignments:
+                if not isinstance(assignment, dict):
+                    continue
+                person = people_by_id.get(str(assignment.get("person_id", "")))
+                if person:
+                    assignments.append({"person_id": str(person["id"]), "title": str(assignment.get("title", ""))})
+
+        legacy_nominees = step.get("nominees", [])
+        if isinstance(legacy_nominees, list):
+            assigned_ids = {assignment["person_id"] for assignment in assignments}
+            for nominee in legacy_nominees:
+                name = str(nominee.get("name", "") if isinstance(nominee, dict) else nominee).strip()
+                if not name:
+                    continue
+                person = people_by_name.get(name.casefold())
+                if not person:
+                    person = {
+                        "id": uuid.uuid5(uuid.NAMESPACE_URL, f"pypresent-person:{name}").hex,
+                        "name": name,
+                    }
+                    if isinstance(nominee, dict) and _asset_path(str(nominee.get("image", ""))):
+                        person["image"] = _asset_path(str(nominee["image"]))
+                    people.append(person)
+                    people_by_id[str(person["id"])] = person
+                    people_by_name[name.casefold()] = person
+                person_id = str(person["id"])
+                if person_id not in assigned_ids:
+                    assignments.append({"person_id": person_id, "title": str(nominee.get("title", "") if isinstance(nominee, dict) else "")})
+                    assigned_ids.add(person_id)
+        step["people"] = assignments
+        step.pop("nominees", None)
+
+
+def _category_people(step: dict[str, Any], people: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    people_by_id = {str(person.get("id", "")): person for person in people}
+    result = []
+    for assignment in step.get("people", []):
+        person = people_by_id.get(str(assignment.get("person_id", "")))
+        if person:
+            result.append({**person, "person_id": str(person["id"]), "title": assignment.get("title", "")})
+    return result
+
+
+def _category_assignments(form: Any, people: list[dict[str, Any]]) -> list[dict[str, str]]:
+    people_by_id = {str(person.get("id", "")) for person in people}
+    person_ids = form.getlist("person_id")
+    titles = form.getlist("person_title")
+    assignments = []
+    assigned_ids = set()
+    for index, person_id in enumerate(person_ids):
+        person_id = str(person_id)
+        if person_id not in people_by_id or person_id in assigned_ids:
+            continue
+        assignments.append({"person_id": person_id, "title": str(titles[index] if index < len(titles) else "").strip()})
+        assigned_ids.add(person_id)
+    return assignments
 
 
 def save_awards(data: dict[str, Any]) -> None:
@@ -155,6 +245,24 @@ async def _save_image(upload: Any) -> str:
         await upload.close()
 
 
+async def _save_audio(upload: Any) -> str:
+    if not isinstance(upload, UploadFile) or not upload.filename:
+        return ""
+    try:
+        suffix = Path(upload.filename).suffix.lower()
+        if suffix not in _ALLOWED_AUDIO_TYPES or upload.content_type not in _ALLOWED_AUDIO_TYPES[suffix]:
+            raise HTTPException(status_code=400, detail="Erlaubt sind MP3-, WAV-, OGG-, M4A-, AAC- und WebM-Audiodateien.")
+        content = await upload.read(_MAX_AUDIO_SIZE + 1)
+        if len(content) > _MAX_AUDIO_SIZE:
+            raise HTTPException(status_code=413, detail="Die Audiodatei darf höchstens 20 MB groß sein.")
+        AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+        filename = f"{uuid.uuid4().hex}{suffix}"
+        (AUDIO_DIR / filename).write_bytes(content)
+        return f"/static/audio/{filename}"
+    finally:
+        await upload.close()
+
+
 def _step_index(steps: list[dict[str, Any]], step_id: str) -> int:
     for index, step in enumerate(steps):
         if step.get("id") == step_id:
@@ -165,8 +273,12 @@ def _step_index(steps: list[dict[str, Any]], step_id: str) -> int:
 @app.get("/")
 async def presentation(request: Request):
     data = load_awards()
-    steps = _coordinates_for(data["steps"])
-    categories = [step for step in data["steps"] if step["type"] == "category"]
+    display_steps = [
+        {**step, "people": _category_people(step, data["people"])} if step["type"] == "category" else step
+        for step in data["steps"]
+    ]
+    steps = _coordinates_for(display_steps)
+    categories = [step for step in display_steps if step["type"] == "category"]
     winners = [step for step in data["steps"] if step["type"] == "winner"]
     return templates.TemplateResponse(
         request=request,
@@ -178,12 +290,77 @@ async def presentation(request: Request):
 @app.get("/edit")
 async def editor(request: Request, saved: bool = False):
     data = load_awards()
-    categories = [step for step in data["steps"] if step["type"] == "category"]
+    steps = [
+        {**step, "people": _category_people(step, data["people"])} if step["type"] == "category" else step
+        for step in data["steps"]
+    ]
+    categories = [step for step in steps if step["type"] == "category"]
     return templates.TemplateResponse(
         request=request,
         name="editor.html",
-        context={"title": data.get("title", "Freundeskreis Awards"), "steps": data["steps"], "categories": categories, "saved": saved},
+        context={"title": data.get("title", "Freundeskreis Awards"), "steps": steps, "categories": categories, "people": data["people"], "saved": saved},
     )
+
+
+@app.post("/edit/people")
+async def add_person(request: Request):
+    form = await request.form()
+    name = str(form.get("name", "")).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Bitte gib einen Namen ein.")
+    data = load_awards()
+    if any(str(person.get("name", "")).casefold() == name.casefold() for person in data["people"]):
+        raise HTTPException(status_code=400, detail="Diese Person ist bereits angelegt.")
+    person = {"id": uuid.uuid4().hex, "name": name}
+    image = await _save_image(form.get("image"))
+    if image:
+        person["image"] = image
+    data["people"].append(person)
+    with _awards_lock:
+        save_awards(data)
+    return RedirectResponse("/edit?saved=true", status_code=303)
+
+
+@app.post("/edit/people/{person_id}/update")
+async def update_person(person_id: str, request: Request):
+    form = await request.form()
+    data = load_awards()
+    person = next((person for person in data["people"] if str(person.get("id")) == person_id), None)
+    if not person:
+        raise HTTPException(status_code=404, detail="Person nicht gefunden.")
+    name = str(form.get("name", "")).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Bitte gib einen Namen ein.")
+    if any(existing is not person and str(existing.get("name", "")).casefold() == name.casefold() for existing in data["people"]):
+        raise HTTPException(status_code=400, detail="Diese Person ist bereits angelegt.")
+    person["name"] = name
+    image = await _save_image(form.get("image"))
+    if image:
+        person["image"] = image
+    elif form.get("current_image"):
+        person["image"] = _asset_path(str(form.get("current_image")))
+    else:
+        person.pop("image", None)
+    with _awards_lock:
+        save_awards(data)
+    return RedirectResponse("/edit?saved=true", status_code=303)
+
+
+@app.post("/edit/people/{person_id}/delete")
+async def delete_person(person_id: str):
+    data = load_awards()
+    people = data["people"]
+    if not any(str(person.get("id")) == person_id for person in people):
+        raise HTTPException(status_code=404, detail="Person nicht gefunden.")
+    people[:] = [person for person in people if str(person.get("id")) != person_id]
+    for step in data["steps"]:
+        if step["type"] == "category":
+            step["people"] = [assignment for assignment in step.get("people", []) if str(assignment.get("person_id")) != person_id]
+        elif step["type"] == "winner" and str(step.get("person_id", "")) == person_id:
+            step.pop("person_id", None)
+    with _awards_lock:
+        save_awards(data)
+    return RedirectResponse("/edit?saved=true", status_code=303)
 
 
 @app.post("/edit/steps")
@@ -200,6 +377,7 @@ async def add_step(request: Request):
             "type": "category",
             "title": str(form.get("title", "")).strip() or "Neue Kategorie",
             "description": str(form.get("description", "")).strip(),
+            "people": _category_assignments(form, data["people"]),
             "nominees": _parse_nominees(str(form.get("nominees", ""))),
         }
         image = await _save_image(form.get("image"))
@@ -221,7 +399,7 @@ async def add_step(request: Request):
         image = await _save_image(form.get("image"))
         if image:
             step["image"] = image
-        sound = _audio_path(str(form.get("sound", "")))
+        sound = await _save_audio(form.get("sound"))
         if sound:
             step["sound"] = sound
         category_index = _step_index(steps, category_id)
@@ -245,13 +423,16 @@ async def update_step(step_id: str, request: Request):
     if step["type"] == "category":
         step["title"] = str(form.get("title", "")).strip() or "Neue Kategorie"
         step["description"] = str(form.get("description", "")).strip()
-        step["nominees"] = _parse_nominees(str(form.get("nominees", "")))
+        step["people"] = _category_assignments(form, data["people"])
+        step.pop("nominees", None)
     elif step["type"] == "winner":
         step["name"] = str(form.get("name", "")).strip() or "Noch geheim"
         step["citation"] = str(form.get("citation", "")).strip()
-        sound = _audio_path(str(form.get("sound", "")))
+        sound = await _save_audio(form.get("sound"))
         if sound:
             step["sound"] = sound
+        elif form.get("current_sound"):
+            step["sound"] = _audio_path(str(form.get("current_sound")))
         else:
             step.pop("sound", None)
     image = await _save_image(form.get("image"))

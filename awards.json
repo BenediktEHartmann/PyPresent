@@ -13,10 +13,19 @@
       "type": "category",
       "title": "Snack-Akrobat des Jahres",
       "description": "Für beeindruckende Leistungen zwischen Couch, Kühlschrank und Chipskrümel.",
-      "nominees": [
-        {"name": "Mia „Doppeldip“"},
-        {"name": "Ben vom Buffet"},
-        {"name": "Lara, die letzte Olive"}
+      "people": [
+        {
+          "person_id": "250993b4ebc95b72a99be921d1a63a9a",
+          "title": ""
+        },
+        {
+          "person_id": "7af9d7eeee8b5418a79dd72651c9af71",
+          "title": ""
+        },
+        {
+          "person_id": "a22dd46747595ac68e16163debe9fe54",
+          "title": ""
+        }
       ]
     },
     {
@@ -25,18 +34,27 @@
       "category_id": "category-snack",
       "name": "Mia „Doppeldip“",
       "citation": "Für die entschlossene Verteidigung des letzten Nachos – und einen Dip, der die Tischordnung neu definiert hat.",
-      "image": "",
-      "sound": ""
+      "image": "/static/images/e7c5b66f5fed4fb5860f654225244d8d.jpg",
+      "sound": "/static/audio/228a5b10239e4a7ba1e2f619378b133d.mp3"
     },
     {
       "id": "category-adventure",
       "type": "category",
       "title": "Google-Maps-Verweigerer:in",
       "description": "Für alle, die überzeugt links abbiegen – auch wenn das Ziel rechts liegt.",
-      "nominees": [
-        {"name": "Alex „Das ist eine Abkürzung“"},
-        {"name": "Sam im Kreisverkehr"},
-        {"name": "Jo, wir sind gleich da"}
+      "people": [
+        {
+          "person_id": "a6ab891509185a2c82e1c738c45f5754",
+          "title": ""
+        },
+        {
+          "person_id": "d6ba101700b1571485bcf0c9ea205b40",
+          "title": ""
+        },
+        {
+          "person_id": "2103633c90335812b1060a5ff3aa87f2",
+          "title": ""
+        }
       ]
     },
     {
@@ -53,10 +71,19 @@
       "type": "category",
       "title": "Sprachnachricht in Spielfilmlänge",
       "description": "Für die beste Performance in der Disziplin „Ich fasse mich kurz“.",
-      "nominees": [
-        {"name": "Chris mit der Trilogie"},
-        {"name": "Nina: nur noch ein Punkt"},
-        {"name": "Tom und die Hintergrundgeräusche"}
+      "people": [
+        {
+          "person_id": "45d5469de19253c9bdb04844781639f0",
+          "title": ""
+        },
+        {
+          "person_id": "3a10c03f1c79593a828f83e2816edf47",
+          "title": ""
+        },
+        {
+          "person_id": "93ebf59c75965c2fb51cf075a98ce773",
+          "title": ""
+        }
       ]
     },
     {
@@ -74,6 +101,45 @@
       "title": "Danke fürs Mitfeiern!",
       "subtitle": "Die Pokale sind gedruckt. Die Geschichten bleiben für immer.",
       "image": ""
+    }
+  ],
+  "people": [
+    {
+      "id": "250993b4ebc95b72a99be921d1a63a9a",
+      "name": "Mia „Doppeldip“",
+      "image": "/static/images/34007fac52f94ede920895ceb5efabff.jpg"
+    },
+    {
+      "id": "7af9d7eeee8b5418a79dd72651c9af71",
+      "name": "Ben vom Buffet"
+    },
+    {
+      "id": "a22dd46747595ac68e16163debe9fe54",
+      "name": "Lara, die letzte Olive"
+    },
+    {
+      "id": "a6ab891509185a2c82e1c738c45f5754",
+      "name": "Alex „Das ist eine Abkürzung“"
+    },
+    {
+      "id": "d6ba101700b1571485bcf0c9ea205b40",
+      "name": "Sam im Kreisverkehr"
+    },
+    {
+      "id": "2103633c90335812b1060a5ff3aa87f2",
+      "name": "Jo, wir sind gleich da"
+    },
+    {
+      "id": "45d5469de19253c9bdb04844781639f0",
+      "name": "Chris mit der Trilogie"
+    },
+    {
+      "id": "3a10c03f1c79593a828f83e2816edf47",
+      "name": "Nina: nur noch ein Punkt"
+    },
+    {
+      "id": "93ebf59c75965c2fb51cf075a98ce773",
+      "name": "Tom und die Hintergrundgeräusche"
     }
   ]
 }

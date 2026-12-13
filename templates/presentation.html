@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080b18">
   <title>{{ title }}</title>
   <link rel="stylesheet" href="/static/css/show.css">
-  <style>#impress .step:not(.present){opacity:.14}#impress .step.present{opacity:1}</style>
+  <style>#impress .step:not(.present){opacity:.14}#impress .step.present{opacity:1}#impress .nominee>span:not(.avatar){display:flex;flex-direction:column;gap:3px}#impress .nominee-title{font-size:.76em;opacity:.72}</style>
 </head>
 <body>
   <div class="ambient ambient-one"></div>
@@ -33,10 +33,10 @@
         <h2>{{ step.title }}</h2>
         <p class="description">{{ step.description }}</p>
         <div class="nominee-list">
-          {% for nominee in step.nominees|default([]) %}
+          {% for nominee in step.people|default([]) %}
           <div class="nominee">
-            {% if nominee is mapping and nominee.image %}<img src="{{ nominee.image }}" alt="">{% else %}<span class="avatar">{{ (nominee.name if nominee is mapping else nominee)[0]|upper }}</span>{% endif %}
-            <span>{{ nominee.name if nominee is mapping else nominee }}</span>
+            {% if nominee.image %}<img src="{{ nominee.image }}" alt="">{% else %}<span class="avatar">{{ nominee.name[0]|upper }}</span>{% endif %}
+            <span>{{ nominee.name }}{% if nominee.title %}<small class="nominee-title">{{ nominee.title }}</small>{% endif %}</span>
           </div>
           {% endfor %}
         </div>

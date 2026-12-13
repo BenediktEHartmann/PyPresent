@@ -21,6 +21,32 @@
     </section>
 
     <section class="editor-section">
+      <div class="section-heading"><div><p class="eyebrow">PERSONENVERZEICHNIS</p><h2>Personen separat verwalten</h2></div><span class="count">{{ people|length }} Personen</span></div>
+      <div class="add-grid">
+        <form class="add-card" action="/edit/people" method="post" enctype="multipart/form-data">
+          <div class="add-icon">＋</div><h3>Person anlegen</h3>
+          <label>Name<input name="name" placeholder="Name der Person" required></label>
+          <label class="upload-label">Personenbild <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small>Optional · bis 10 MB</small></label>
+          <button class="button button-primary" type="submit">Person speichern <span>→</span></button>
+        </form>
+        {% for person in people %}
+        <article class="add-card">
+          <h3>Person bearbeiten</h3>
+          {% if person.image %}<img src="{{ person.image }}" alt="Bild von {{ person.name }}" width="72" height="72">{% endif %}
+          <form action="/edit/people/{{ person.id }}/update" method="post" enctype="multipart/form-data">
+            <label>Name<input name="name" value="{{ person.name }}" required></label>
+            {% if person.image %}<input type="hidden" name="current_image" value="{{ person.image }}">{% endif %}
+            <label class="upload-label">Bild ändern <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small>{% if person.image %}Aktuell: {{ person.image }}{% else %}Optional · bis 10 MB{% endif %}</small></label>
+            <button class="button button-primary" type="submit">Speichern</button>
+          </form>
+          <form action="/edit/people/{{ person.id }}/delete" method="post" onsubmit="return confirm('Diese Person wirklich löschen? Zuordnungen in Kategorien werden entfernt.')"><button class="icon-button delete-button" type="submit">Person löschen ×</button></form>
+        </article>
+        {% endfor %}
+      </div>
+      <p class="hint">Personenbilder werden einmal gespeichert und können anschließend in mehreren Kategorien verwendet werden.</p>
+    </section>
+
+    <section class="editor-section">
       <div class="section-heading"><div><p class="eyebrow">DEINE SHOW</p><h2>Steps sortieren & bearbeiten</h2></div><span class="count">{{ steps|length }} Steps</span></div>
       <div class="step-list">
         {% for step in steps %}
@@ -30,8 +56,20 @@
           <form class="edit-form" action="/edit/steps/{{ step.id }}/update" method="post" enctype="multipart/form-data">
             <label>Kategorietitel<input name="title" value="{{ step.title }}" required></label>
             <label>Beschreibung<textarea name="description" rows="2">{{ step.description }}</textarea></label>
-            <label>Nominierte <small>Eine Person pro Zeile; optional: <code>Name | /static/images/bild.jpg</code></small><textarea name="nominees" rows="4">{% for nominee in step.nominees|default([]) %}{{ nominee.name if nominee is mapping else nominee }}{% if nominee is mapping and nominee.image %} | {{ nominee.image }}{% endif %}{% if not loop.last %}
-{% endif %}{% endfor %}</textarea></label>
+            <div class="assignment-editor">
+              <strong>Personen und ihre Titel in dieser Kategorie</strong>
+              <div class="assignment-list">
+                {% for assignment in step.people|default([]) %}
+                <div class="assignment-row">
+                  <label>Person<select name="person_id" required><option value="">Person auswählen</option>{% for person in people %}<option value="{{ person.id }}" {% if person.id == assignment.person_id %}selected{% endif %}>{{ person.name }}</option>{% endfor %}</select></label>
+                  <label>Titel nur für diese Kategorie<input name="person_title" value="{{ assignment.title }}" placeholder="z. B. Snack-Königin" required></label>
+                  <button class="icon-button remove-assignment" type="button" aria-label="Personenzuordnung entfernen">×</button>
+                </div>
+                {% endfor %}
+              </div>
+              <button class="button add-assignment" type="button" {% if not people %}disabled{% endif %}>＋ Person und Titel hinzufügen</button>
+              {% if not people %}<small>Lege zuerst im Personenverzeichnis mindestens eine Person an.</small>{% endif %}
+            </div>
             {% if step.image %}<input type="hidden" name="current_image" value="{{ step.image }}">{% endif %}
             <label class="upload-label">Kategorie-Bild <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small>{% if step.image %}Aktuell: {{ step.image }}{% else %}Optional · bis 10 MB{% endif %}</small></label>
             <div class="form-actions"><button class="button button-primary" type="submit">Änderungen speichern</button></div>
@@ -40,7 +78,8 @@
           <form class="edit-form" action="/edit/steps/{{ step.id }}/update" method="post" enctype="multipart/form-data">
             <label>Gewinner:in<input name="name" value="{{ step.name }}" required></label>
             <label>Laudatio<textarea name="citation" rows="3">{{ step.citation }}</textarea></label>
-            <label>Sound-Pfad <small>Zum Beispiel: /static/audio/applaus.mp3</small><input name="sound" value="{{ step.sound|default('') }}"></label>
+            {% if step.sound %}<input type="hidden" name="current_sound" value="{{ step.sound }}">{% endif %}
+            <label class="upload-label">Audio-Datei auswählen <input name="sound" type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/aac,audio/webm"><small>{% if step.sound %}Aktuell: {{ step.sound }}{% else %}Optional · MP3, WAV, OGG, M4A, AAC oder WebM · bis 20 MB{% endif %}</small></label>
             {% if step.image %}<input type="hidden" name="current_image" value="{{ step.image }}">{% endif %}
             <label class="upload-label">Bild oder Pokal-Foto <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"><small>{% if step.image %}Aktuell: {{ step.image }}{% else %}Optional · bis 10 MB{% endif %}</small></label>
             <div class="form-actions"><button class="button button-primary" type="submit">Änderungen speichern</button></div>
@@ -66,7 +105,12 @@
           <div class="add-icon">✦</div><h3>Neue Kategorie</h3><p>Mit Beschreibung und beliebig vielen Nominierten.</p>
           <label>Titel<input name="title" placeholder="z. B. Tanzfläche des Jahres" required></label>
           <label>Beschreibung<textarea name="description" rows="2" placeholder="Wofür wird der Pokal verliehen?"></textarea></label>
-          <label>Nominierte <small>Eine Person pro Zeile, optional mit Bildpfad nach `|`.</small><textarea name="nominees" rows="4" placeholder="Mia\nBen | /static/images/ben.jpg"></textarea></label>
+          <div class="assignment-editor">
+            <strong>Personen und Titel für diese Kategorie</strong>
+            <div class="assignment-list"></div>
+            <button class="button add-assignment" type="button" {% if not people %}disabled{% endif %}>＋ Person und Titel hinzufügen</button>
+            {% if not people %}<small>Lege zuerst im Personenverzeichnis mindestens eine Person an.</small>{% endif %}
+          </div>
           <label class="upload-label">Kategorie-Bild <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label>
           <button class="button button-primary" type="submit">Kategorie hinzufügen <span>→</span></button>
         </form>
@@ -76,14 +120,32 @@
           <label>Kategorie<select name="category_id" required>{% for category in categories %}<option value="{{ category.id }}">{{ category.title }}</option>{% endfor %}</select></label>
           <label>Gewinner:in<input name="name" placeholder="Wer gewinnt den Pokal?" required></label>
           <label>Laudatio<textarea name="citation" rows="3" placeholder="Ein paar liebe Worte – oder ein Roast."></textarea></label>
-          <label>Sound-Pfad <small>Zum Beispiel: /static/audio/applaus.mp3</small><input name="sound" placeholder="Optional"></label>
+          <label class="upload-label">Audio-Datei auswählen <input name="sound" type="file" accept="audio/mpeg,audio/wav,audio/ogg,audio/mp4,audio/aac,audio/webm"><small>Optional · MP3, WAV, OGG, M4A, AAC oder WebM · bis 20 MB</small></label>
           <label class="upload-label">Bild oder Pokal-Foto <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp"></label>
           <button class="button button-primary" type="submit" {% if not categories %}disabled{% endif %}>Gewinner hinzufügen <span>→</span></button>
           {% if not categories %}<small>Lege zuerst eine Kategorie an.</small>{% endif %}
         </form>
       </div>
     </section>
-    <footer>Die Inhalte werden direkt in <code>awards.json</code> gespeichert. Bilder liegen lokal in <code>static/images/</code>.</footer>
+    <footer>Die Inhalte werden direkt in <code>awards.json</code> gespeichert. Bilder liegen in <code>static/images/</code>, Audio in <code>static/audio/</code>.</footer>
   </main>
+  <template id="assignment-row-template">
+    <div class="assignment-row">
+      <label>Person<select name="person_id" required><option value="">Person auswählen</option>{% for person in people %}<option value="{{ person.id }}">{{ person.name }}</option>{% endfor %}</select></label>
+      <label>Titel nur für diese Kategorie<input name="person_title" placeholder="z. B. Snack-Königin" required></label>
+      <button class="icon-button remove-assignment" type="button" aria-label="Personenzuordnung entfernen">×</button>
+    </div>
+  </template>
+  <script>
+    document.querySelectorAll('.assignment-editor').forEach((editor) => {
+      editor.querySelector('.add-assignment').addEventListener('click', () => {
+        editor.querySelector('.assignment-list').append(document.getElementById('assignment-row-template').content.cloneNode(true));
+      });
+      editor.addEventListener('click', (event) => {
+        const removeButton = event.target.closest('.remove-assignment');
+        if (removeButton) removeButton.closest('.assignment-row').remove();
+      });
+    });
+  </script>
 </body>
 </html>
